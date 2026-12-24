@@ -65,9 +65,15 @@ small{color:var(--mute);font-size:14px}
 .mu .res{position:absolute;inset:0;background:var(--panel);overflow:auto;padding:8px;display:none;z-index:2}
 .mu .rs{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:6px}.mu .rs img{width:80px;border-radius:6px}
 .mu .ttl{font-weight:700;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;text-align:center}
-.mu .ctl{display:flex;gap:16px;align-items:center;justify-content:center;width:100%}
-.mu .ctl button{width:62px;height:62px;border-radius:50%;font-size:24px;padding:0}.mu .ctl .pp{width:78px;height:78px;background:var(--acc);color:#101a2b}
-.mu input[type=range]{flex:1;min-height:0;padding:0}
+.mu .ctl{display:flex;gap:22px;align-items:center;justify-content:center;width:100%}
+.mu .ctl button{width:60px;height:60px;border-radius:50%;background:none;border:0;color:var(--ink);padding:0;display:flex;align-items:center;justify-content:center;transition:transform .12s}
+.mu .ctl button svg{width:30px;height:30px}.mu .ctl button:active{transform:scale(.9)}.mu .ctl button.on{background:none;color:var(--acc)}
+.mu .ctl .pp{width:84px;height:84px;background:linear-gradient(145deg,#ffd36b,var(--acc));color:#101a2b;box-shadow:0 6px 18px #0006}.mu .ctl .pp svg{width:40px;height:40px}
+.mu .top .chip{border-radius:999px;padding:8px 18px;background:var(--line);border:0}
+.mu .top .ico{width:44px;height:44px;padding:0;border-radius:50%;background:var(--line);border:0;display:flex;align-items:center;justify-content:center;flex-shrink:0}.mu .top .ico svg{width:22px;height:22px}
+.mu input[type=range]{flex:1;min-height:0;padding:0;border:0;-webkit-appearance:none;appearance:none;height:22px;background:none;--p:0%}
+.mu input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--line) var(--p))}
+.mu input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);margin-top:-7px;box-shadow:0 1px 5px #0007}
 .nrow{align-items:stretch;flex:1;min-height:0}
 @container (max-aspect-ratio:1/1){.nrow{flex-direction:column}}
 .cfull{font-size:min(27cqw,66cqh)}
@@ -138,6 +144,13 @@ function render(){
  tick();bar();
  if($('.day'))$('.day').scrollTop=scrolled;
 }
+const IC=(()=>{const f=d=>`<svg viewBox="0 0 24 24" fill="currentColor">${d}</svg>`,k=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+ return{play:f('<path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.5-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/>'),pause:f('<rect x="6" y="5" width="4.2" height="14" rx="1.4"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.4"/>'),
+  prev:f('<rect x="5" y="5" width="2.6" height="14" rx="1.2"/><path d="M19 6.2v11.6a1 1 0 0 1-1.6.8l-8-5.8a1 1 0 0 1 0-1.6l8-5.8a1 1 0 0 1 1.6.8z"/>'),
+  next:f('<rect x="16.4" y="5" width="2.6" height="14" rx="1.2"/><path d="M5 6.2v11.6a1 1 0 0 0 1.6.8l8-5.8a1 1 0 0 0 0-1.6l-8-5.8A1 1 0 0 0 5 6.2z"/>'),
+  shuffle:k('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),search:k('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  sliders:k('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>')}})();
+const ib=(svg,fn,c='')=>el('button',{innerHTML:svg,onclick:fn,className:c});
 let musicBox=null,ytp=null,ytOk=false,ytShuffle=false,ytSeek=false,drawChips=()=>{};
 const dec=h=>{const t=document.createElement('textarea');t.innerHTML=h;return t.value};
 const mm=t=>`${Math.floor(t/60)}:${pad(Math.floor(t%60))}`;
@@ -163,11 +176,11 @@ function musicNode(){
  const chips=el('div',{className:'top'}),host=el('div'),res=el('div',{className:'res'}),vid=el('div',{className:'vid'},host,res),
   ttl=el('div',{className:'ttl',textContent:'Pick a playlist to start'}),t1=el('small',{textContent:'0:00'}),t2=el('small',{textContent:'0:00'}),
   pg=el('input',{type:'range',min:0,max:1000,value:0}),
-  pp=btn('▶',()=>{if(ytOk)ytp.getPlayerState()==1?ytp.pauseVideo():ytp.playVideo()},'pp'),
-  sh=btn('🔀',()=>{ytShuffle=!ytShuffle;sh.classList.toggle('on',ytShuffle);if(ytOk)try{ytp.setShuffle(ytShuffle)}catch(e){}});
+  pp=ib(IC.play,()=>{if(ytOk)ytp.getPlayerState()==1?ytp.pauseVideo():ytp.playVideo()},'pp'),
+  sh=ib(IC.shuffle,()=>{ytShuffle=!ytShuffle;sh.classList.toggle('on',ytShuffle);if(ytOk)try{ytp.setShuffle(ytShuffle)}catch(e){}});
  const say=m=>{ttl.textContent=m},BLOCK='The YouTube player did not load. A web filter, ad blocker or poor connection may be blocking youtube.com.';
  const play=id=>{if(!ytOk){say("The player isn't ready. "+BLOCK);return}say('Loading…');ytp.loadPlaylist({list:id,listType:'playlist',index:0});if(ytShuffle)setTimeout(()=>{try{ytp.setShuffle(true)}catch(e){}},1000)};
- drawChips=()=>{const L=M().lists;chips.replaceChildren(...(L.length?L.map(x=>btn(x.name,()=>play(x.id))):[el('small',{textContent:'Tap ⚙ to add a playlist'})]),el('span',{style:'flex:1'}),btn('🔍',search),btn('⚙',musicDialog))};
+ drawChips=()=>{const L=M().lists;chips.replaceChildren(...(L.length?L.map(x=>btn(x.name,()=>play(x.id),'chip')):[el('small',{textContent:'Tap the sliders icon to add a playlist'})]),el('span',{style:'flex:1'}),ib(IC.search,search,'ico'),ib(IC.sliders,musicDialog,'ico'))};
  const search=()=>{
   if(res.style.display=='block'){res.style.display='none';return}
   const q=el('input',{type:'search',placeholder:'Search for a song',style:'flex:1'}),out=el('div');
@@ -181,21 +194,21 @@ function musicNode(){
   res.replaceChildren(el('div',{className:'row',style:'margin-bottom:8px'},q,btn('Search',go,'on'),btn('Close',()=>res.style.display='none')),out);
   res.style.display='block';
  };
- pg.oninput=()=>{ytSeek=true;if(ytOk)t1.textContent=mm(pg.value/1000*ytp.getDuration())};
+ pg.oninput=()=>{ytSeek=true;pg.style.setProperty('--p',pg.value/10+'%');if(ytOk)t1.textContent=mm(pg.value/1000*ytp.getDuration())};
  pg.onchange=()=>{if(ytOk)ytp.seekTo(pg.value/1000*ytp.getDuration(),true);ytSeek=false};
  musicBox=el('section',{className:'w mu'},chips,vid,ttl,el('div',{className:'row',style:'gap:10px'},t1,pg,t2),
-  el('div',{className:'ctl'},btn('⏮',()=>ytOk&&ytp.previousVideo()),pp,btn('⏭',()=>ytOk&&ytp.nextVideo()),sh));
+  el('div',{className:'ctl'},ib(IC.prev,()=>ytOk&&ytp.previousVideo()),pp,ib(IC.next,()=>ytOk&&ytp.nextVideo()),sh));
  musicBox.style.gridArea='1 / 1 / span 12 / span 9';
  drawChips();
  const info=()=>{try{const d=ytp.getVideoData();ttl.textContent=(d.title||'')+(d.author?' · '+d.author:'')}catch(e){}};
  const startYT=()=>{ytp=new YT.Player(host,{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,controls:0,modestbranding:1},events:{
   onReady(){ytOk=true;say('Pick a playlist to start')},
   onAutoplayBlocked(){say('Tap ▶ to start')},
-  onStateChange(e){pp.textContent=e.data==1?'⏸':'▶';if(e.data==1||e.data==5)info()},
+  onStateChange(e){pp.innerHTML=e.data==1?IC.pause:IC.play;if(e.data==1||e.data==5)info()},
   onError(e){const c=e.data,skip=c==101||c==150;say(c==100?'Video not found, or the playlist is private. Make it public or unlisted.':skip?"The owner doesn't allow this video here, skipping…":`Playback error (${c})`);if(skip)setTimeout(()=>{try{ytp.nextVideo()}catch(x){}},2000)}}})};
  setTimeout(()=>{if(window.YT&&YT.Player)startYT();else{window.onYouTubeIframeAPIReady=startYT;document.head.append(el('script',{src:'https://www.youtube.com/iframe_api',onerror(){say(BLOCK)}}))}},50);
  setTimeout(()=>{if(!ytOk)say(BLOCK)},12000);
- setInterval(()=>{if(!ytOk||document.hidden||ytSeek)return;try{if(ytp.getPlayerState()==1){const du=ytp.getDuration()||1,cu=ytp.getCurrentTime();pg.value=cu/du*1000;t1.textContent=mm(cu);t2.textContent=mm(du)}}catch(e){}},500);
+ setInterval(()=>{if(!ytOk||document.hidden||ytSeek)return;try{if(ytp.getPlayerState()==1){const du=ytp.getDuration()||1,cu=ytp.getCurrentTime();pg.value=cu/du*1000;pg.style.setProperty('--p',cu/du*100+'%');t1.textContent=mm(cu);t2.textContent=mm(du)}}catch(e){}},500);
  return musicBox;
 }
 function bar(){
