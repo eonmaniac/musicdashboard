@@ -84,8 +84,9 @@ small{color:var(--mute);font-size:14px}
 .mu input[type=range]{flex:1;min-height:0;padding:0;border:0;-webkit-appearance:none;appearance:none;height:22px;background:none;--p:0%}
 .mu input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--acc) var(--p),var(--line) var(--p))}
 .mu input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);margin-top:-7px;box-shadow:0 1px 5px #0007}
-.nrow{align-items:stretch;flex:1;min-height:0}
-@container (max-aspect-ratio:1/1){.nrow{flex-direction:column}}
+.row.nrow{align-items:stretch;flex:1;min-height:0}
+@container (max-aspect-ratio:1/1){.row.nrow{flex-direction:column}}
+.mu .ico2{width:48px;height:48px;border-radius:50%;background:var(--line);border:0;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0}.mu .ico2 svg{width:24px;height:24px}
 .cfull{font-size:min(27cqw,66cqh)}
 .sw{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .row{display:flex;gap:8px;align-items:center;justify-content:center;width:100%}
@@ -231,11 +232,11 @@ function spotifyPane(){
  setInterval(()=>{if(!document.hidden&&SP.player&&!seeking)SP.player.getCurrentState().then(s=>s&&!s.paused&&show(s)).catch(()=>{})},1000);
  const mini=el('div',{className:'row',style:'gap:12px;justify-content:flex-start'},cover,el('div',{style:'flex:1;min-width:0'},title,sub)),
   art=el('div',{className:'art',style:'display:none'},el('div',{className:'artbox'},bigImg),bigT,bigS),
-  sbox=el('div',{style:'flex:1;display:flex;gap:8px;min-width:0'},q,btn('Search',doSearch,'chip')),tog=ib(IC.cover,()=>setView(!big),'ico');
+  sbox=el('div',{style:'flex:1;display:flex;gap:8px;min-width:0'},q,btn('Search',doSearch,'chip')),tog=ib(IC.cover,()=>setView(!big),'ico2');
  const setView=b=>{big=b;sbox.style.display=b?'none':'flex';list.style.display=b?'none':'block';mini.style.display=b?'none':'flex';art.style.display=b?'flex':'none';tog.innerHTML=b?IC.list:IC.cover};
  cover.onclick=()=>setView(true);bigImg.onclick=()=>setView(false);
- return el('div',{className:'pane'},el('div',{className:'top',style:'justify-content:flex-end'},sbox,tog,ib(IC.sliders,spDialog,'ico')),list,art,mini,el('div',{className:'row',style:'gap:10px'},t1,pg,t2),
-  el('div',{className:'ctl'},sh,ib(IC.prev,()=>SP.player&&SP.player.previousTrack()),pp,ib(IC.next,()=>SP.player&&SP.player.nextTrack()),rep));
+ return el('div',{className:'pane'},el('div',{className:'top',style:'justify-content:flex-end'},sbox,ib(IC.sliders,spDialog,'ico')),list,art,mini,el('div',{className:'row',style:'gap:10px'},t1,pg,t2),
+  el('div',{style:'display:flex;align-items:center;justify-content:center;gap:8px;width:100%'},el('span',{style:'width:48px;flex-shrink:0'}),el('div',{className:'ctl',style:'flex:1;min-width:0'},sh,ib(IC.prev,()=>SP.player&&SP.player.previousTrack()),pp,ib(IC.next,()=>SP.player&&SP.player.nextTrack()),rep),tog));
 }
 function musicDialog(){
  const d=$('#dlg'),M=st.music=st.music||{lists:[],key:''};
