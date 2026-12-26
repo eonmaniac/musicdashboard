@@ -219,31 +219,51 @@ function spotifyPane(){
   t1=el('small',{textContent:'0:00'}),t2=el('small',{textContent:'0:00'}),pg=el('input',{type:'range',min:0,max:1000,value:0}),
   bigImg=el('img'),bigT=el('div',{className:'ttl',style:'font-size:26px'}),bigS=el('small',{style:'font-size:16px'}),
   say=m=>{sub.textContent=bigS.textContent=m};
- const pp=ib(IC.play,()=>{try{SP.player.activateElement();SP.player.togglePlay()}catch(e){say('The player is not ready yet')}},'pp'),
+ const pp=ib(IC.play,async()=>{try{SP.player&&SP.player.activateElement()}catch(e){}
+   let st0=null;try{st0=SP.player&&SP.dev?await SP.player.getCurrentState():null}catch(e){}
+   if(st0&&!st0.paused){SP.player.pause();return}
+   if(st0&&SP.dev){try{await spApi('/me/player/play?device_id='+SP.dev,'PUT');return}catch(e){}}
+   const l=hist()[0];if(l)resume(l);else say('Pick a playlist or search for a song')},'pp'),
   sh=ib(IC.shuffle,async()=>{shuf=!shuf;sh.classList.toggle('on',shuf);try{await spApi(`/me/player/shuffle?state=${shuf}&device_id=${SP.dev}`,'PUT')}catch(e){say(e.message)}});
  const rep=ib(IC.repeat,async()=>{rp=!rp;rep.classList.toggle('on',rp);try{await spApi(`/me/player/repeat?state=${rp?'context':'off'}&device_id=${SP.dev}`,'PUT')}catch(e){say(e.message)}});
- const play=async b=>{if(!SP.dev){say('The player is starting, try again in a moment');return}try{SP.player.activateElement();await spApi('/me/player/play?device_id='+SP.dev,'PUT',b);say('')}catch(e){say(e.message)}};
+ let mine=[];
+ const key=e=>e.body.context_uri||(e.body.uris||[]).slice(0,3).join(),hist=()=>SPC().hist=SPC().hist||[],sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const revive=()=>SP.rv||(SP.rv=(async()=>{say('Reconnecting…');SP.dev=null;
+  try{if(SP.player){SP.player.disconnect();await sleep(400);await SP.player.connect()}else{SP.starting=false;SP.boot()}}catch(e){}
+  for(let i=0;i<40&&!SP.dev;i++)await sleep(250);SP.rv=null;return !!SP.dev})());
+ const play=async(b,meta,retried)=>{
+  try{SP.player&&SP.player.activateElement()}catch(e){}
+  if(!SP.dev&&!await revive()){say('Could not connect. Check the internet and try again.');return}
+  try{await spApi('/me/player/play?device_id='+SP.dev,'PUT',b);say('');
+   if(meta){const en=meta.entry||{name:meta.name,img:meta.img,body:b.context_uri?{context_uri:b.context_uri}:{uris:b.uris},track:null,pos:0},H=hist(),i=H.findIndex(x=>key(x)==key(en));
+    if(i>=0)H.splice(i,1);H.unshift(en);H.length=Math.min(H.length,10);SP.cur=en;save();if(list.dataset.mode=='home')home()}}
+  catch(e){if(!retried&&/not found|device|404/i.test(e.message)){await revive();return play(b,meta,true)}say(e.message)}};
+ const resume=e=>play({...e.body,...(e.track?{offset:{uri:e.track},position_ms:Math.max(0,Math.floor(e.pos||0))}:{})},{entry:e});
  const queue=async u=>{try{await spApi(`/me/player/queue?uri=${encodeURIComponent(u)}&device_id=${SP.dev}`,'POST');say('Added to the queue')}catch(e){say(e.message)}};
  const img=a=>(a&&(a[1]||a[0])||{}).url||'';
- const card=p=>el('button',{className:'pl',onclick(){play({context_uri:p.uri})}},el('img',{src:img(p.images)}),el('small',{textContent:p.name}));
- const loadPl=async()=>{list.textContent='Loading…';try{const j=await spApi('/me/playlists?limit=50');list.replaceChildren(el('b',{textContent:'Your playlists'}),el('div',{className:'plg'},...j.items.filter(Boolean).map(card)))}catch(e){list.textContent=e.message;list.dataset.pl=''}};
- const doSearch=async()=>{const t=q.value.trim();if(!t)return loadPl();list.textContent='Searching…';
+ const card=p=>el('button',{className:'pl',onclick(){play({context_uri:p.uri},{name:p.name,img:img(p.images)})}},el('img',{src:img(p.images)}),el('small',{textContent:p.name}));
+ const hcard=e=>el('button',{className:'pl',onclick(){resume(e)}},el('img',{src:e.img||''}),el('small',{textContent:e.name}),el('small',{textContent:e.track?'Continue':'Play',style:'opacity:.7'}));
+ const home=()=>{list.dataset.mode='home';const H=hist();list.replaceChildren(...(H.length?[el('b',{textContent:'Continue listening'}),el('div',{className:'plg'},...H.map(hcard))]:[]),el('b',{textContent:'Your playlists',style:'display:block;margin-top:10px'}),el('div',{className:'plg'},...mine.map(card)))};
+ const loadPl=async()=>{list.textContent='Loading…';try{mine=(await spApi('/me/playlists?limit=50')).items.filter(Boolean);home()}catch(e){list.textContent=e.message;list.dataset.pl=''}};
+ const doSearch=async()=>{const t=q.value.trim();if(!t)return mine.length?home():loadPl();list.textContent='Searching…';list.dataset.mode='search';
   try{const j=await spApi('/search?type=track,playlist&limit=10&q='+encodeURIComponent(t)),tr=((j.tracks||{}).items||[]).filter(Boolean),pls=((j.playlists||{}).items||[]).filter(Boolean);
-   list.replaceChildren(el('b',{textContent:'Songs'}),...tr.map((x,i)=>el('div',{className:'tr',onclick(){play({uris:tr.map(y=>y.uri),offset:{position:i}})}},el('img',{src:img(x.album.images.slice().reverse())}),el('span',{},el('b',{textContent:x.name}),el('small',{textContent:x.artists.map(a=>a.name).join(', ')})),btn('+ Queue',e=>{e.stopPropagation();queue(x.uri)}))),
+   list.replaceChildren(el('b',{textContent:'Songs'}),...tr.map((x,i)=>el('div',{className:'tr',onclick(){play({uris:tr.map(y=>y.uri),offset:{position:i}},{name:x.name+(tr.length>1?' + more':''),img:img(x.album.images.slice().reverse())})}},el('img',{src:img(x.album.images.slice().reverse())}),el('span',{},el('b',{textContent:x.name}),el('small',{textContent:x.artists.map(a=>a.name).join(', ')})),btn('+ Queue',e=>{e.stopPropagation();queue(x.uri)}))),
     ...(pls.length?[el('b',{textContent:'Playlists',style:'display:block;margin-top:10px'}),el('div',{className:'plg'},...pls.map(card))]:[]))}
   catch(e){list.textContent='Search failed: '+e.message}};
  q.onkeydown=e=>{if(e.key=='Enter')doSearch()};
  const show=s=>{if(!s)return;const t=s.track_window.current_track;title.textContent=bigT.textContent=t.name;sub.textContent=bigS.textContent=t.artists.map(a=>a.name).join(', ');
+  if(SP.cur){SP.cur.track=t.uri;SP.cur.pos=s.position;if(s.paused||Date.now()-(SP.cur.saved||0)>15000){SP.cur.saved=Date.now();save()}}
   cover.src=img(t.album.images.slice().reverse());bigImg.src=(t.album.images[0]||{}).url||'';pp.innerHTML=s.paused?IC.play:IC.pause;shuf=s.shuffle;sh.classList.toggle('on',shuf);rp=s.repeat_mode>0;rep.classList.toggle('on',rp);
   if(!seeking){t1.textContent=mm(s.position/1000);t2.textContent=mm(s.duration/1000);pg.value=s.position/s.duration*1000;pg.style.setProperty('--p',s.position/s.duration*100+'%')}};
  pg.oninput=()=>{seeking=true;pg.style.setProperty('--p',pg.value/10+'%')};
  pg.onchange=()=>{SP.player&&SP.player.getCurrentState().then(s=>s&&SP.player.seek(pg.value/1000*s.duration));seeking=false};
  const start=()=>{const go=()=>{SP.player=new Spotify.Player({name:'Home Dashboard',getOAuthToken:cb=>spToken().then(cb).catch(()=>say('Sign-in expired. Reconnect with the sliders icon.')),volume:.8});const P=SP.player;
-   P.addListener('ready',({device_id})=>{SP.dev=device_id;say('Ready')});P.addListener('not_ready',()=>{SP.dev=null});P.addListener('player_state_changed',show);P.addListener('autoplay_failed',()=>say('Tap play to start'));
+   P.addListener('ready',({device_id})=>{SP.dev=device_id;say('Ready')});P.addListener('not_ready',()=>{SP.dev=null;setTimeout(()=>{if(!SP.dev&&!document.hidden)revive()},3000)});P.addListener('player_state_changed',show);P.addListener('autoplay_failed',()=>say('Tap play to start'));
    ['initialization_error','authentication_error','account_error','playback_error'].forEach(ev=>P.addListener(ev,({message})=>say(ev=='account_error'?'Spotify Premium is required.':message)));P.connect()};
   if(window.Spotify)go();else{window.onSpotifyWebPlaybackSDKReady=go;document.head.append(el('script',{src:'https://sdk.scdn.co/spotify-player.js'}))}};
  SP.boot=()=>{if(!SPC().refresh){SP.player=null;list.dataset.pl='';list.replaceChildren(el('p',{textContent:spErr||'Spotify is not connected yet. Tap the sliders icon to set it up.'}));return}
   if(!SP.player&&!SP.starting){SP.starting=true;start()}if(!list.dataset.pl){list.dataset.pl=1;loadPl()}};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SP.player&&!SP.dev)revive()});
  setInterval(()=>{if(!document.hidden&&SP.player&&!seeking)SP.player.getCurrentState().then(s=>s&&!s.paused&&show(s)).catch(()=>{})},1000);
  const mini=el('div',{className:'row',style:'gap:12px;justify-content:flex-start'},cover,el('div',{style:'flex:1;min-width:0'},title,sub)),
   art=el('div',{className:'art',style:'display:none'},el('div',{className:'artbox'},bigImg),bigT,bigS),
